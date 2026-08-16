@@ -1,18 +1,59 @@
 <script setup>
+import { ref } from 'vue'
 import StarRating from './StarRating.vue'
 
-defineProps({
-  product: { type: Object, required: true },
+const props = defineProps({
+  product: {
+    type: Object,
+    required: true,
+  },
 })
 
-function formatPrice(v) {
-  return `$${v.toFixed(2)}`
+const snackbar = ref(false)
+
+function formatPrice(value) {
+  return `$${Number(value).toFixed(2)}`
+}
+
+function handleAddToCart() {
+  const product = props.product
+
+  const item = {
+    id: String(product.id),
+    name: product.name,
+    price: Number(product.price),
+    image: product.image,
+    category: product.category,
+    quantity: 1,
+  }
+
+  const message = {
+    type: 'CART_ADD_ITEM',
+    source: 'catalog-vue',
+    payload: item,
+  }
+
+  /*
+    إذا المشروع داخل Shell:
+    الرسالة تروح للـShell.
+  */
+  window.parent.postMessage(message, '*')
+
+  /*
+    فقط حتى تتأكد محلياً أن الزر اشتغل.
+  */
+  console.log('[Catalog -> Shell]', message)
+
+  snackbar.value = true
 }
 </script>
 
 <template>
   <router-link
-    :to="{ name: 'product-detail', params: { id: product.id } }"
+    :to="{
+      name: 'product-detail',
+      params: { id: product.id }
+    }"
     class="card product-card"
   >
     <div class="thumb">
@@ -22,19 +63,27 @@ function formatPrice(v) {
         loading="lazy"
       />
 
-      <span
+      <v-chip
         v-if="product.tags?.includes('sale')"
-        class="badge badge-sale corner"
+        class="corner"
+        color="red-darken-1"
+        size="small"
+        variant="flat"
+        label
       >
         Sale
-      </span>
+      </v-chip>
 
-      <span
+      <v-chip
         v-else-if="product.tags?.includes('new')"
-        class="badge badge-new corner"
+        class="corner"
+        color="green-darken-1"
+        size="small"
+        variant="flat"
+        label
       >
         New
-      </span>
+      </v-chip>
     </div>
 
     <div class="body">
@@ -60,13 +109,28 @@ function formatPrice(v) {
         </span>
       </div>
 
-      <button
-        class="btn btn-primary btn-sm btn-full add-btn"
-        @click.prevent="$emit('add-to-cart', product)"
+      <v-btn
+        class="add-btn"
+        color="#6f4e37"
+        variant="flat"
+        rounded="lg"
+        block
+        @click.prevent.stop="handleAddToCart"
       >
         Add to Cart
-      </button>
+      </v-btn>
     </div>
+
+    <!-- تأكيد أن Add to Cart اشتغل -->
+    <v-snackbar
+      v-model="snackbar"
+      :timeout="1800"
+      color="#6f4e37"
+      location="bottom"
+      @click.stop
+    >
+      {{ product.name }} added to cart
+    </v-snackbar>
   </router-link>
 </template>
 
@@ -75,6 +139,7 @@ function formatPrice(v) {
   display: flex;
   flex-direction: column;
   height: 100%;
+  text-decoration: none;
 }
 
 .thumb {
@@ -99,6 +164,8 @@ function formatPrice(v) {
   position: absolute;
   top: 10px;
   left: 10px;
+  z-index: 2;
+  font-weight: 700;
 }
 
 .body {
@@ -114,9 +181,11 @@ function formatPrice(v) {
   font-weight: 700;
   color: var(--color-text);
   margin: 0;
+
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
+
   overflow: hidden;
   min-height: 2.4em;
 }
@@ -141,5 +210,8 @@ function formatPrice(v) {
 
 .add-btn {
   margin-top: auto;
+  text-transform: none;
+  font-weight: 700;
+  letter-spacing: normal;
 }
 </style>

@@ -7,149 +7,394 @@ import { categories, products } from '../data/products'
 const route = useRoute()
 const router = useRouter()
 
-const activeCategory = ref(route.query.category || 'all')
+const activeCategory = ref(
+  route.query.category || 'all'
+)
+
 const sortBy = ref('featured')
 const maxPrice = ref(60)
+const minRating = ref(0)
+
 const pageSize = 8
 const page = ref(1)
 
+const sortOptions = [
+  {
+    title: 'Featured',
+    value: 'featured',
+  },
+  {
+    title: 'Price: Low to High',
+    value: 'price-asc',
+  },
+  {
+    title: 'Price: High to Low',
+    value: 'price-desc',
+  },
+  {
+    title: 'Top Rated',
+    value: 'rating',
+  },
+]
+
 watch(
   () => route.query.category,
-  (v) => { activeCategory.value = v || 'all' }
+  (value) => {
+    activeCategory.value =
+      value || 'all'
+  }
 )
 
 function setCategory(id) {
   activeCategory.value = id
   page.value = 1
-  router.replace({ query: id === 'all' ? {} : { category: id } })
+
+  router.replace({
+    query:
+      id === 'all'
+        ? {}
+        : { category: id },
+  })
 }
 
 const filtered = computed(() => {
-  let list = products.filter((p) => p.price <= maxPrice.value)
+  let list = products.filter(
+    (product) =>
+      product.price <= maxPrice.value &&
+      product.rating >= minRating.value
+  )
+
   if (activeCategory.value !== 'all') {
-    list = list.filter((p) => p.category === activeCategory.value)
+    list = list.filter(
+      (product) =>
+        product.category === activeCategory.value
+    )
   }
-  if (sortBy.value === 'price-asc') list = [...list].sort((a, b) => a.price - b.price)
-  if (sortBy.value === 'price-desc') list = [...list].sort((a, b) => b.price - a.price)
-  if (sortBy.value === 'rating') list = [...list].sort((a, b) => b.rating - a.rating)
+
+  if (sortBy.value === 'price-asc') {
+    list = [...list].sort(
+      (a, b) => a.price - b.price
+    )
+  }
+
+  if (sortBy.value === 'price-desc') {
+    list = [...list].sort(
+      (a, b) => b.price - a.price
+    )
+  }
+
+  if (sortBy.value === 'rating') {
+    list = [...list].sort(
+      (a, b) => b.rating - a.rating
+    )
+  }
+
   return list
 })
 
-const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / pageSize)))
-const paged = computed(() => filtered.value.slice((page.value - 1) * pageSize, page.value * pageSize))
+const totalPages = computed(() =>
+  Math.max(
+    1,
+    Math.ceil(
+      filtered.value.length / pageSize
+    )
+  )
+)
 
-watch(filtered, () => { if (page.value > totalPages.value) page.value = 1 })
+const paged = computed(() =>
+  filtered.value.slice(
+    (page.value - 1) * pageSize,
+    page.value * pageSize
+  )
+)
+
+watch(
+  [maxPrice, minRating, sortBy],
+  () => {
+    page.value = 1
+  }
+)
+
+watch(filtered, () => {
+  if (page.value > totalPages.value) {
+    page.value = 1
+  }
+})
 
 function categoryName(id) {
-  return categories.find((c) => c.id === id)?.name || 'All Products'
+  return (
+    categories.find(
+      (category) => category.id === id
+    )?.name || 'All Products'
+  )
 }
 </script>
 
 <template>
   <div class="shop-page">
     <div class="container shop-layout">
-      <aside class="filters">
-        <h3>Filters</h3>
 
+      <!-- Filters -->
+      <v-card
+        class="filters"
+        variant="outlined"
+        rounded="lg"
+      >
+        <h3>
+          Filters
+        </h3>
+
+        <!-- Categories -->
         <div class="filter-group">
-          <p class="filter-label">Category</p>
-          <ul class="filter-list">
-            <li>
-              <button :class="{ active: activeCategory === 'all' }" @click="setCategory('all')">
-                All Products
-              </button>
-            </li>
-            <li v-for="cat in categories" :key="cat.id">
-              <button :class="{ active: activeCategory === cat.id }" @click="setCategory(cat.id)">
-                {{ cat.name }}
-              </button>
-            </li>
-          </ul>
+          <p class="filter-label">
+            Category
+          </p>
+
+          <div class="category-list">
+
+            <v-btn
+              block
+              :variant="
+                activeCategory === 'all'
+                  ? 'flat'
+                  : 'text'
+              "
+              :color="
+                activeCategory === 'all'
+                  ? '#6f4e37'
+                  : undefined
+              "
+              class="category-button"
+              @click="setCategory('all')"
+            >
+              All Products
+            </v-btn>
+
+            <v-btn
+              v-for="cat in categories"
+              :key="cat.id"
+              block
+              :variant="
+                activeCategory === cat.id
+                  ? 'flat'
+                  : 'text'
+              "
+              :color="
+                activeCategory === cat.id
+                  ? '#6f4e37'
+                  : undefined
+              "
+              class="category-button"
+              @click="setCategory(cat.id)"
+            >
+              {{ cat.name }}
+            </v-btn>
+
+          </div>
         </div>
 
+        <!-- Price -->
         <div class="filter-group">
-          <p class="filter-label">Max price: ${{ maxPrice }}</p>
-          <input type="range" min="15" max="60" step="1" v-model.number="maxPrice" class="range" />
+          <p class="filter-label">
+            Max price: ${{ maxPrice }}
+          </p>
+
+          <v-slider
+            v-model="maxPrice"
+            :min="15"
+            :max="60"
+            :step="1"
+            color="#6f4e37"
+            track-color="#ded7cf"
+            thumb-label
+            hide-details
+          />
         </div>
 
+        <!-- Rating -->
         <div class="filter-group">
-          <p class="filter-label">Rating</p>
-          <ul class="filter-list">
-            <li v-for="r in [4.5, 4.0]" :key="r">
-              <label class="checkline">
-                <input type="checkbox" /> {{ r }}+ stars
-              </label>
-            </li>
-          </ul>
-        </div>
-      </aside>
+          <p class="filter-label">
+            Minimum rating
+          </p>
 
+          <v-btn-toggle
+            v-model="minRating"
+            color="#6f4e37"
+            variant="outlined"
+            divided
+            mandatory
+            class="rating-toggle"
+          >
+            <v-btn
+              :value="0"
+              size="small"
+            >
+              Any
+            </v-btn>
+
+            <v-btn
+              :value="4"
+              size="small"
+            >
+              4+ ★
+            </v-btn>
+
+            <v-btn
+              :value="4.5"
+              size="small"
+            >
+              4.5+ ★
+            </v-btn>
+          </v-btn-toggle>
+        </div>
+      </v-card>
+
+      <!-- Products -->
       <section class="results">
+
         <div class="results-head">
           <div>
-            <p class="eyebrow">Shop</p>
-            <h1>{{ categoryName(activeCategory) }}</h1>
-            <p class="count">{{ filtered.length }} products</p>
+            <p class="eyebrow">
+              Shop
+            </p>
+
+            <h1>
+              {{ categoryName(activeCategory) }}
+            </h1>
+
+            <p class="count">
+              {{ filtered.length }} products
+            </p>
           </div>
-          <select v-model="sortBy" class="sort-select" aria-label="Sort products">
-            <option value="featured">Featured</option>
-            <option value="price-asc">Price: Low to High</option>
-            <option value="price-desc">Price: High to Low</option>
-            <option value="rating">Top Rated</option>
-          </select>
+
+          <!-- Vuetify Sort -->
+          <v-select
+            v-model="sortBy"
+            :items="sortOptions"
+            item-title="title"
+            item-value="value"
+            label="Sort by"
+            variant="outlined"
+            density="compact"
+            rounded="lg"
+            hide-details
+            class="sort-select"
+          />
         </div>
 
-        <div v-if="paged.length" class="product-grid">
-          <ProductCard v-for="p in paged" :key="p.id" :product="p" />
+        <!-- Product Grid -->
+        <div
+          v-if="paged.length"
+          class="product-grid"
+        >
+          <ProductCard
+            v-for="product in paged"
+            :key="product.id"
+            :product="product"
+          />
         </div>
-        <p v-else class="empty">No products match these filters yet.</p>
 
-        <div class="pagination" v-if="totalPages > 1">
-          <button class="btn-icon" :disabled="page === 1" @click="page--">‹</button>
-          <span>Page {{ page }} of {{ totalPages }}</span>
-          <button class="btn-icon" :disabled="page === totalPages" @click="page++">›</button>
+        <!-- Empty -->
+        <v-card
+          v-else
+          class="empty"
+          variant="outlined"
+          rounded="lg"
+        >
+          No products match these filters yet.
+        </v-card>
+
+        <!-- Vuetify Pagination -->
+        <div
+          v-if="totalPages > 1"
+          class="pagination"
+        >
+          <v-pagination
+            v-model="page"
+            :length="totalPages"
+            color="#6f4e37"
+            rounded="circle"
+            density="comfortable"
+          />
         </div>
+
       </section>
     </div>
   </div>
 </template>
 
 <style scoped>
-.shop-page { padding: 36px 0 60px; }
+.shop-page {
+  padding: 36px 0 60px;
+}
+
 .shop-layout {
   display: grid;
-  grid-template-columns: 240px 1fr;
+  grid-template-columns: 250px 1fr;
   gap: 32px;
   align-items: start;
 }
 
+/* Filters */
 .filters {
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-color: var(--color-border);
   padding: 20px;
   position: sticky;
   top: 92px;
 }
-.filters h3 { margin-bottom: 16px; font-size: 1.05rem; }
-.filter-group { margin-bottom: 22px; }
-.filter-label { font-size: 0.82rem; font-weight: 700; color: var(--color-text-muted); margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.04em; }
-.filter-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
-.filter-list button {
-  background: none;
-  border: none;
-  text-align: left;
-  padding: 6px 8px;
-  border-radius: 8px;
+
+.filters h3 {
+  margin: 0 0 18px;
+  font-size: 1.05rem;
+}
+
+.filter-group {
+  margin-bottom: 26px;
+}
+
+.filter-group:last-child {
+  margin-bottom: 0;
+}
+
+.filter-label {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--color-text-muted);
+  margin-bottom: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* Categories */
+.category-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.category-button {
+  justify-content: flex-start;
+  text-transform: none;
+  letter-spacing: normal;
   font-size: 0.88rem;
-  color: var(--color-text);
-  cursor: pointer;
+}
+
+/* Rating */
+.rating-toggle {
   width: 100%;
 }
-.filter-list button:hover { background: var(--color-surface-soft); }
-.filter-list button.active { background: var(--color-primary); color: #fff; font-weight: 700; }
-.range { width: 100%; accent-color: var(--color-primary); }
-.checkline { display: flex; align-items: center; gap: 8px; font-size: 0.88rem; padding: 4px 8px; }
+
+.rating-toggle :deep(.v-btn) {
+  flex: 1;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+/* Results */
+.results {
+  min-width: 0;
+}
 
 .results-head {
   display: flex;
@@ -159,40 +404,72 @@ function categoryName(id) {
   flex-wrap: wrap;
   margin-bottom: 22px;
 }
-.results-head h1 { font-size: clamp(1.5rem, 2.4vw, 2rem); margin: 4px 0; }
-.count { color: var(--color-text-muted); font-size: 0.88rem; margin: 0; }
-.sort-select {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
-  padding: 10px 16px;
-  background: var(--color-surface);
-  font-size: 0.85rem;
-  font-weight: 600;
+
+.results-head h1 {
+  font-size: clamp(
+    1.5rem,
+    2.4vw,
+    2rem
+  );
+  margin: 4px 0;
 }
 
+.count {
+  color: var(--color-text-muted);
+  font-size: 0.88rem;
+  margin: 0;
+}
+
+.sort-select {
+  width: 220px;
+  flex: 0 0 220px;
+}
+
+/* Product Grid */
 .product-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 20px;
 }
-.empty { color: var(--color-text-muted); padding: 40px 0; text-align: center; }
 
+/* Empty */
+.empty {
+  color: var(--color-text-muted);
+  padding: 50px 20px;
+  text-align: center;
+  border-color: var(--color-border);
+}
+
+/* Pagination */
 .pagination {
   display: flex;
-  align-items: center;
   justify-content: center;
-  gap: 16px;
   margin-top: 32px;
-  font-size: 0.88rem;
-  color: var(--color-text-muted);
 }
 
+/* Responsive */
 @media (max-width: 980px) {
-  .shop-layout { grid-template-columns: 1fr; }
-  .filters { position: static; }
-  .product-grid { grid-template-columns: repeat(3, 1fr); }
+  .shop-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .filters {
+    position: static;
+  }
+
+  .product-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
 }
+
 @media (max-width: 640px) {
-  .product-grid { grid-template-columns: repeat(2, 1fr); }
+  .sort-select {
+    width: 100%;
+    flex: 1 1 100%;
+  }
+
+  .product-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 </style>
